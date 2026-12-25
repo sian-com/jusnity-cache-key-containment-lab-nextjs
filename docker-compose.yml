@@ -1,0 +1,41 @@
+name: jusnity-cache-key-containment-lab
+
+services:
+  # Windows のファイル置き場の代わりをする、メモリ上の仮想ストア。ホストへ公開しない
+  store:
+    build: ./app
+    command: ["node", "store.js"]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [storage]
+
+  cache:
+    build: ./app
+    command: ["node", "cache.js"]
+    init: true
+    read_only: true
+    environment:
+      STORE_URL: http://store:8000
+      LAB_MEMBER_TOKEN: ${LAB_MEMBER_TOKEN:-lab-member-demo-token}
+      LAB_BATCH_TOKEN: ${LAB_BATCH_TOKEN:-lab-batch-demo-token}
+      LAB_OPERATOR_TOKEN: ${LAB_OPERATOR_TOKEN:-lab-operator-demo-token}
+    depends_on:
+      store:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${LAB_PORT:-57860}:8000"
+    networks: [edge, storage]
+
+networks:
+  edge: {}
+  storage:
+    internal: true
